@@ -18,14 +18,14 @@ sudo caddys site doctor ejemplo.com
 
 Sin directivas adicionales, cada servidor HTTP provisionado aplica:
 
-- Límite por dirección IP de origen TCP: 50 peticiones/s, ráfaga de 120; máximo 24 simultáneas por IP.
+- Límite por IP real del cliente: 50 peticiones/s, ráfaga de 120; máximo 24 simultáneas por IP. Por defecto es la IP de origen TCP; si la petición llega por Cloudflare (proxy o túnel cloudflared), se usa la IP real verificada, sin configuración adicional (ver abajo).
 - Máximo de 96 solicitudes HTTP simultáneas por servidor y 128 conexiones TCP por listener; 4096 direcciones IP en memoria con expiración de entradas inactivas.
 - Respuesta HTTP 429 con `Retry-After: 1` al superar los límites.
 - Bloqueo HTTP 404 de rutas con segmentos `.git`, `.svn`, `.hg`, `.ssh`, `.env*`, `wp-config.php`, `.DS_Store` o sufijo `.map`.
 - Cabeceras por defecto `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin` (los handlers posteriores pueden modificarlas).
 - Límite de 10 segundos para recibir cabeceras e inactividad de conexión de 60 segundos.
 
-**Importante:** La protección se aplica por IP del socket, nunca por `X-Forwarded-For` sin verificar. Si hay CDN o proxy anterior, varias personas compartirán la IP visible y podrían recibir 429. Las cifras son conservadoras para un VPS pequeño, no equivalen a un WAF completo. La mitigación de DDoS volumétrico depende de la red/proveedor, y SQLi/XSS/autorización deben tratarse también en la aplicación. No hay garantía de inmunidad frente a todos los ataques.
+**Importante:** La protección se aplica por IP real del cliente, nunca por un encabezado sin verificar. Si la petición llega por el proxy de Cloudflare, caddys usa la IP de `CF-Connecting-IP`, pero solo cuando la IP del socket pertenece a los rangos publicados por Cloudflare; si llega por un túnel cloudflared, solo cuando la conexión viene de loopback (`127.0.0.1`), que es como se conecta cloudflared en el mismo equipo. Un `CF-Connecting-IP` falsificado desde una conexión directa se ignora y se usa la IP del socket. Los rangos de Cloudflare vienen incrustados en el binario y se actualizan solos cada 24 horas desde las listas oficiales, sin configuración ni reinicio. Con cualquier otro CDN o proxy anterior, varias personas compartirán la IP visible y podrían recibir 429. Las cifras son conservadoras para un VPS pequeño, no equivalen a un WAF completo. La mitigación de DDoS volumétrico depende de la red/proveedor, y SQLi/XSS/autorización deben tratarse también en la aplicación. No hay garantía de inmunidad frente a todos los ataques.
 
 ## Compilación
 

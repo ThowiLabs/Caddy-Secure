@@ -141,4 +141,4 @@ Cuando `site add` necesita añadir la primera directiva `import`, guarda una cop
 - Mantén por separado las copias de los archivos web, la configuración y los certificados de Caddys.
 - Configura DNS y proxy según el modo elegido, y prueba HTTPS hasta el origen.
 - No uses `chmod -R 777` en las webs.
-- Si utilizas Cloudflare con proxy, los límites automáticos por IP de origen TCP pueden agrupar muchos visitantes; no confíes en un encabezado IP arbitrario sin verificar.
+- Si utilizas Cloudflare con proxy o túnel, caddys detecta solo la IP real del visitante (`CF-Connecting-IP` verificada contra los rangos oficiales de Cloudflare, o loopback para cloudflared); no necesitas configurar `trusted_proxies` ni nada más. Un encabezado falsificado desde una conexión directa se ignora.

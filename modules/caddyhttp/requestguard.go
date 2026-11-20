@@ -37,23 +37,32 @@ func newRequestGuard() *requestGuard {
 	return &requestGuard{clients: make(map[netip.Addr]*requestBudget)}
 }
 
-// acquire uses only the socket peer address: untrusted forwarding headers cannot bypass limits.
+// acquire limits by client IP: by default the socket peer address, or the
+// verified real client IP when the request arrived through Cloudflare (see
+// cloudflare.go). Forwarding headers from an unverified peer are never
+// trusted, so they cannot bypass the limits.
 func (g *requestGuard) acquire(remoteAddr string, now time.Time) (func(), bool) {
-	if g.inFlight.Add(1) > guardMaxConcurrent {
-		g.inFlight.Add(-1)
-		return nil, false
-	}
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		g.inFlight.Add(-1)
 		return nil, false
 	}
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
+		return nil, false
+	}
+	return g.acquireAddr(ip.Unmap(), now)
+}
+
+// acquireAddr is acquire for an already-parsed client IP.
+func (g *requestGuard) acquireAddr(ip netip.Addr, now time.Time) (func(), bool) {
+	if g.inFlight.Add(1) > guardMaxConcurrent {
 		g.inFlight.Add(-1)
 		return nil, false
 	}
-	ip = ip.Unmap()
+	if !ip.IsValid() {
+		g.inFlight.Add(-1)
+		return nil, false
+	}
 
 	g.mu.Lock()
 	if !now.Before(g.nextSweep) {

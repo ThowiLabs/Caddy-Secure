@@ -562,7 +562,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 			return
 		}
-		release, ok := s.guard.acquire(r.RemoteAddr, start)
+		release, ok := s.guard.acquireAddr(resolveRealClientIP(r), start)
 		if !ok {
 			w.Header().Set("Retry-After", "1")
 			http.Error(w, http.StatusText(http.StatusTooManyRequests), http.StatusTooManyRequests)
@@ -1475,6 +1475,15 @@ func determineTrustedProxy(r *http.Request, s *Server) (bool, string) {
 
 	// Check if the client is a trusted proxy
 	if s.trustedProxies == nil {
+		// Without an explicit trusted_proxies config, caddys still
+		// trusts a Cloudflare hop that proves itself: the TCP peer
+		// is Cloudflare (published ranges) or the local cloudflared
+		// tunnel (loopback), and CF-Connecting-IP carries the real IP.
+		// Any other forwarding header is ignored, so a spoofed
+		// CF-Connecting-IP from a direct client changes nothing.
+		if realIP := resolveRealClientIP(r); realIP.IsValid() && realIP != ipAddr.Unmap() {
+			return true, realIP.String()
+		}
 		return false, ipAddr.String()
 	}
 
